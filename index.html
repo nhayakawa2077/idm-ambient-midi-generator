@@ -52,6 +52,9 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 <header><h1>IDM/Ambient MIDI Generator</h1><p class="s">不規則な拍と、ゆっくり動く和音をMIDIにする</p></header>
 <main>
 <section id="set" aria-label="生成の設定">
+ <div><span class="lb">アーティスト風</span><div class="row"><label><span>A</span><select id="styleA"></select></label><label><span>B（混ぜる相手）</span><select id="styleB"></select></label></div>
+ <label class="sl"><span>混ぜ具合（Aの割合）</span><output class="num" id="o-blend">100%</output><input type="range" id="blend" min="0" max="100" value="100"></label>
+ <button id="applyStyle" style="width:100%">この雰囲気で生成</button></div>
  <div class="row"><label><span>キー</span><select id="key"></select></label><div><span class="lb">調</span><div class="seg" data-seg="mode"><button data-v="maj">メジャー</button><button data-v="min">マイナー</button></div></div></div>
  <div class="row"><label><span>スケール</span><select id="scale"></select></label><label><span>コード進行</span><select id="prog"></select></label></div>
  <label class="sl"><span>テンポ</span><output class="num" id="o-bpm"></output><input type="range" id="bpm" min="60" max="140"></label>
@@ -474,6 +477,29 @@ let rq=0;function raf(){cancelAnimationFrame(rq);const f=()=>{if(!P.on)return;co
   const ci=chordIx(P.g.H,x);$$(".chs span").forEach((e,i)=>e.classList.toggle("on",i===ci))}$("#pos").textContent=(Math.floor(x/BAR)+1)+"."+(Math.floor(x%BAR/PPQ)+1);rq=requestAnimationFrame(f)};f()}
 
 /* ===== 操作 ===== */
+/* ===== アーティスト風プリセット ===== */
+const ARTISTS=[
+["Aphex Twin",{density:80,irregular:85,color:60,length:35,human:40,mode:"min",scale:"dorian",bpm:140,rate:"16",tracks:{riff:60,arp:90,pad:40,mel:50,bass:70,drum:95}}],
+["Four Tet",{density:55,irregular:45,color:70,length:60,human:75,mode:"maj",scale:"lydian",bpm:105,rate:"16",tracks:{riff:60,arp:60,pad:85,mel:75,bass:55,drum:70}}],
+["American Football",{density:50,irregular:55,color:75,length:55,human:70,mode:"maj",scale:"lydian",bpm:115,rate:"8t",tracks:{riff:95,arp:70,pad:50,mel:60,bass:65,drum:55}}],
+["Oneohtrix Point Never",{density:45,irregular:70,color:85,length:80,human:30,mode:"min",scale:"phrygian",bpm:90,rate:"8",tracks:{riff:45,arp:55,pad:95,mel:65,bass:40,drum:30}}],
+["Flying Lotus",{density:75,irregular:80,color:80,length:40,human:85,mode:"min",scale:"dorian",bpm:95,rate:"16",tracks:{riff:55,arp:60,pad:70,mel:60,bass:90,drum:90}}],
+["Prefuse 73",{density:70,irregular:75,color:65,length:30,human:60,mode:"min",scale:"minor",bpm:105,rate:"16",tracks:{riff:90,arp:50,pad:45,mel:55,bass:70,drum:85}}],
+["Kettel",{density:60,irregular:40,color:70,length:65,human:65,mode:"maj",scale:"major",bpm:115,rate:"16",tracks:{riff:60,arp:85,pad:65,mel:90,bass:50,drum:55}}],
+["砂原良徳",{density:65,irregular:50,color:60,length:45,human:35,mode:"maj",scale:"major",bpm:122,rate:"16",tracks:{riff:85,arp:65,pad:55,mel:60,bass:80,drum:75}}],
+["レイハラカミ",{density:40,irregular:35,color:75,length:85,human:55,mode:"maj",scale:"lydian",bpm:95,rate:"8",tracks:{riff:50,arp:60,pad:95,mel:55,bass:35,drum:25}}],
+["スケッチショウ",{density:55,irregular:60,color:80,length:60,human:50,mode:"maj",scale:"lydian",bpm:105,rate:"16",tracks:{riff:70,arp:60,pad:90,mel:65,bass:50,drum:45}}],
+["Vaporwave",{density:35,irregular:25,color:85,length:90,human:45,mode:"maj",scale:"lydian",bpm:75,rate:"8",tracks:{riff:55,arp:35,pad:100,mel:60,bass:60,drum:35}}],
+["ずっと真夜中でいいのに。",{density:80,irregular:65,color:70,length:40,human:60,mode:"min",scale:"dorian",bpm:135,rate:"16",tracks:{riff:70,arp:65,pad:55,mel:95,bass:85,drum:85}}]];
+const styleOpts='<option value="">なし</option>'+ARTISTS.map((a,i)=>`<option value="${i}">${a[0]}風</option>`).join("");
+$("#styleA").innerHTML=styleOpts;$("#styleB").innerHTML=styleOpts;$("#styleA").value="0";
+$("#blend").oninput=e=>$("#o-blend").textContent=e.target.value+"%";
+$("#applyStyle").onclick=()=>{const ia=$("#styleA").value,ib=$("#styleB").value;if(ia===""){msg("Aのアーティストを選んでください");return}
+ const A=ARTISTS[+ia][1],B=ib===""?A:ARTISTS[+ib][1],w=ib===""?1:+$("#blend").value/100,mix=(a,b)=>Math.round(a*w+b*(1-w)),heavy=w>=.5?A:B;
+ const tracks={};for(const k in A.tracks)tracks[k]=mix(A.tracks[k],B.tracks[k])>=30;
+ setS({density:mix(A.density,B.density),irregular:mix(A.irregular,B.irregular),color:mix(A.color,B.color),length:mix(A.length,B.length),human:mix(A.human,B.human),bpm:clamp(mix(A.bpm,B.bpm),60,140),mode:heavy.mode,scale:heavy.scale,rate:heavy.rate,tracks});
+ generate();msg(ib===""?`${ARTISTS[+ia][0]}風で生成しました`:`${ARTISTS[+ia][0]}風 ${Math.round(w*100)}% × ${ARTISTS[+ib][0]}風 ${100-Math.round(w*100)}% で生成しました`)};
+
 ranges.forEach(k=>$("#"+k).oninput=e=>setS({[k]:+e.target.value}));sels.forEach(k=>$("#"+k).onchange=e=>setS({[k]:k==="key"?+e.target.value:e.target.value}));
 $("#set").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.tr)setS({tracks:{...S.tracks,[b.dataset.tr]:!S.tracks[b.dataset.tr]}});else if(b.dataset.v){const k=b.parentNode.dataset.seg;setS({[k]:["mode","form"].includes(k)?b.dataset.v:+b.dataset.v})}});
 $("#seed").onchange=()=>{$("#auto").checked=false;generate(P.on)};
