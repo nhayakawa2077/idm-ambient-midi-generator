@@ -469,7 +469,7 @@ const P={ctx:null,on:false,loop:true,
   this.dly=c.createDelay(2);const fb=c.createGain(),df=c.createBiquadFilter();fb.gain.value=.38;df.type="lowpass";df.frequency.value=2300;this.dly.connect(df).connect(fb).connect(this.dly);df.connect(this.rev);const dg=c.createGain();dg.gain.value=.35;df.connect(dg).connect(this.master);
   const nb=this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=r.f()*2-1},
  bus(){const c=this.ctx,out=c.createGain(),m={out,tr:{},src:new Set};out.connect(this.master);const rv=c.createGain(),dv=c.createGain();rv.connect(this.rev);dv.connect(this.dly);m.fx=[rv,dv];
-  const mix={riff:[.5,.3,.12,-.18],arp:[.4,.3,.4,.28],pad:[.42,.6,0,0],mel:[.42,.45,.34,.08],bass:[.75,.04,0,0],drum:[.8,.1,.05,0]};
+  const mix={riff:[.5,.3,.12,-.18],single:[.45,.22,.18,.14],arp:[.4,.3,.4,.28],pad:[.42,.6,0,0],mel:[.42,.45,.34,.08],bass:[.75,.04,0,0],drum:[.8,.1,.05,0]};
   for(const k in mix){const[g,a,b,p]=mix[k],n=c.createGain(),lv=c.createGain(),pn=c.createStereoPanner(),x=c.createGain(),y=c.createGain();n.gain.value=audible(k)?1:0;lv.gain.value=g;pn.pan.value=p;x.gain.value=a;y.gain.value=b;n.connect(lv).connect(pn).connect(out);pn.connect(x).connect(rv);pn.connect(y).connect(dv);m.tr[k]=n}return m},
  start(from){if(!cur()||!Object.keys(cur().g.tracks).length){this.stop();return}this.init();this.ctx.resume();this.kill();const c=this.ctx,g=this.g=cur().g;this.b=this.bus();this.on=true;this.tk=60/g.bpm/PPQ;this.dly.delayTime.setTargetAtTime(this.tk*360,c.currentTime,.01);
   this.t0=c.currentTime+.06-from*this.tk;this.cyc=0;this.list=[];for(const k in g.tracks)for(const n of g.tracks[k])this.list.push([n,k]);this.list.sort((a,b)=>a[0].t-b[0].t);
@@ -490,6 +490,7 @@ const P={ctx:null,on:false,loop:true,
   if(k==="drum")return this.hit(n.p,v,t,D);
   if(k==="pad"){const a=Math.min(1.1,d*.3),[g,e]=this.env(t,a,v*.2,1,.85,t+d,.45,D),l=this.lp(500+v*1500,.4,g);this.osc("sawtooth",f,t,e,l,-7);this.osc("triangle",f,t,e,l,6);return}
   if(k==="riff"){const[g,e]=this.env(t,.004,v*.5,.32,.22,t+d,.09,D),o=this.osc("sine",f,t,e,g),m=this.ctx.createGain();m.gain.setValueAtTime(f*v*1.7,t);m.gain.setTargetAtTime(f*.12,t,.13);m.connect(o.frequency);this.osc("sine",f*2,t,e,m);return}
+  if(k==="single"){const[g,e]=this.env(t,.003,v*.5,.18,.12,t+d,.07,D),l=this.lp(1200+v*3600,1.2,g);this.osc("square",f,t,e,l);this.osc("triangle",f*2,t,e,g);return}
   if(k==="arp"){const[g,e]=this.env(t,.003,v*.42,.12,.08,t+d,.06,D),l=this.lp(900,1.5,g);l.frequency.setValueAtTime(900+v*4200,t);l.frequency.setTargetAtTime(700,t,.07);this.osc("triangle",f,t,e,l);this.osc("square",f,t,e,l,5);return}
   if(k==="mel"){const[g,e]=this.env(t,.025,v*.46,.5,.6,t+d,.16,D),o=this.osc("sine",f,t,e,g),h=this.ctx.createGain();h.gain.value=.16;h.connect(g);this.osc("triangle",f*2,t,e,h,4);if(d>.4){const m=this.ctx.createGain();m.gain.setValueAtTime(0,t);m.gain.linearRampToValueAtTime(6,t+.5);m.connect(o.detune);this.osc("sine",4.6,t,e,m)}return}
   const[g,e]=this.env(t,.008,v*.62,.4,.7,t+d,.05,D),l=this.lp(420+v*380,1,g);this.osc("sine",f,t,e,g);this.osc("sawtooth",f,t,e,l,3)},
@@ -506,7 +507,7 @@ let rq=0;function raf(){cancelAnimationFrame(rq);const f=()=>{if(!P.on)return;co
 /* ===== 操作 ===== */
 /* ===== アーティスト風プリセット ===== */
 const ARTISTS=[
-["Aphex Twin",{density:80,irregular:85,color:60,length:35,human:40,emo:45,mode:"min",scale:"dorian",bpm:140,rate:"16",riffType:"stab",drumType:"glitch",arpType:"random",prog:"p3",form:"grow",oct:3,tracks:{riff:60,single:90,arp:90,pad:40,mel:50,bass:70,drum:95}}],
+["Aphex Twin",{density:80,irregular:70,color:60,length:35,human:40,emo:45,mode:"min",scale:"dorian",bpm:140,rate:"16",riffType:"stab",drumType:"brk",arpType:"random",prog:"p3",form:"grow",oct:3,tracks:{riff:60,single:90,arp:90,pad:40,mel:50,bass:70,drum:95}}],
 ["Four Tet",{density:55,irregular:45,color:70,length:60,human:75,emo:65,mode:"maj",scale:"lydian",bpm:105,rate:"16",riffType:"ring",drumType:"brk",arpType:"updown",prog:"p1",form:"loop",oct:2,tracks:{riff:60,single:45,arp:60,pad:85,mel:75,bass:55,drum:70}}],
 ["American Football",{density:50,irregular:55,color:75,length:55,human:70,emo:90,mode:"maj",scale:"lydian",bpm:115,rate:"8t",riffType:"broken",drumType:"brk",arpType:"up",prog:"p5",form:"loop",oct:2,tracks:{riff:95,single:60,arp:70,pad:50,mel:60,bass:65,drum:55}}],
 ["Oneohtrix Point Never",{density:45,irregular:70,color:85,length:80,human:30,emo:70,mode:"min",scale:"phrygian",bpm:90,rate:"8",riffType:"ring",drumType:"dust",arpType:"random",prog:"p4",form:"grow",oct:3,tracks:{riff:45,single:35,arp:55,pad:95,mel:65,bass:40,drum:30}}],
