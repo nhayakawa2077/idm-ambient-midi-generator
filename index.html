@@ -90,16 +90,16 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mod=(a,b)=>((a%b)+b)%b;
 
 /* ===== 音楽の定義 ===== */
 const PPQ=480,STEP=120,BAR=1920;
-const TRACKS=[["riff","和音リフ"],["arp","Arp"],["pad","コードパッド"],["mel","メロディ"],["bass","ベース"],["drum","ドラム"]];
+const TRACKS=[["riff","和音リフ"],["single","単音リフ"],["arp","Arp"],["pad","コードパッド"],["mel","メロディ"],["bass","ベース"],["drum","ドラム"]];
 const TNAME=Object.fromEntries(TRACKS);
 const SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10],lydian:[0,2,4,6,7,9,11]};
 const SNAME={major:"メジャー",minor:"マイナー",dorian:"ドリアン",phrygian:"フリジアン",lydian:"リディアン",penta:"ペンタトニック"};
 const PROGS={p1:{n:"I–V–vi–IV",d:[0,4,5,3],l:[1,1,1,1]},p2:{n:"ii–V–I",d:[1,4,0],l:[1,1,2]},p3:{n:"i–VI–III–VII",d:[0,5,2,6],l:[1,1,1,1]},p4:{n:"I–IV（2コードの往復）",d:[0,3],l:[2,2]},p5:{n:"IV–iii–vi–I（下降）",d:[3,2,5,0],l:[1,1,1,1]}};
-const RIFFS={stab:"スタブ",broken:"分散和音",ring:"レットリング",pulse:"パルス",single:"単音リフ"};
+const RIFFS={stab:"スタブ",broken:"分散和音",ring:"レットリング",pulse:"パルス"};
 const ARPS={up:"アップ",down:"ダウン",updown:"アップダウン",random:"ランダム"};
 const DRUMS={glitch:"グリッチ",brk:"ブレイク組み替え",dust:"微細ノイズ"};
 const DNAME={36:"Kick",37:"Rim",38:"Snare",39:"Clap",42:"Hat",44:"Click",45:"Tom L",47:"Tom H",46:"Open Hat",51:"Ride"};
-const DEFAULTS={key:2,mode:"min",scale:"dorian",bpm:84,bars:8,prog:"auto",unit:0,tracks:{riff:true,arp:true,pad:true,mel:true,bass:true,drum:true},density:45,irregular:50,color:60,length:60,human:30,emo:50,riff:"auto",arp:"auto",oct:2,rate:"16",drum:"auto",form:"loop"};
+const DEFAULTS={key:2,mode:"min",scale:"dorian",bpm:84,bars:8,prog:"auto",unit:0,tracks:{riff:true,single:true,arp:true,pad:true,mel:true,bass:true,drum:true},density:45,irregular:50,color:60,length:60,human:30,emo:50,riff:"auto",arp:"auto",oct:2,rate:"16",drum:"auto",form:"loop"};
 const parentScale=s=>s.scale==="penta"?SCALES[s.mode==="maj"?"major":"minor"]:SCALES[s.scale];
 const melodyScale=s=>s.scale==="penta"?(s.mode==="maj"?[0,2,4,7,9]:[0,3,5,7,10]):SCALES[s.scale];
 const SHARP=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],FLAT=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
@@ -169,8 +169,7 @@ function genPad(s,H,r){
   });return out}
 
 function genRiff(s,H,r){
-  const type=s.riff!=="auto"?s.riff:r.w([["stab",3],["broken",3],["ring",3],["pulse",2],["single",2.5]]);
-  if(type==="single")return{notes:genSingleRiff(s,H,r),type};
+  const type=s.riff!=="auto"?s.riff:r.w([["stab",3],["broken",3],["ring",3],["pulse",2]]);
   const V=voicings(H.chords,55,81,68,false),out=[],D=s.density/100,L=s.length/100,total=s.bars*BAR;
   const mk=()=>{const g=grouping(s.irregular,r),h=[];let o=0;
     g.forEach((n,gi)=>{
@@ -318,13 +317,13 @@ function tidy(ns,total,h,r,drum){ // ゆらぎ付与、同音の重なり解消�
   a.sort((p,q)=>p.t-q.t||p.p-q.p||q.v-p.v);const last={},o=[];
   for(const n of a){const l=last[n.p];if(l){if(n.t-l.t<18)continue;if(l.t+l.d>n.t)l.d=n.t-l.t}n.d=Math.max(18,Math.min(n.d,total-n.t));last[n.p]=n;o.push(n)}
   return o}
-const FORM={riff:[0,1,0,1],arp:[1,1,1,1],pad:[1,1,1,1],mel:[0,0,1,1],bass:[0,1,1,1],drum:[0,1,1,0]};
+const FORM={riff:[0,1,0,1],single:[1,1,0,1],arp:[1,1,1,1],pad:[1,1,1,1],mel:[0,0,1,1],bass:[0,1,1,1],drum:[0,1,1,0]};
 
 /* s=設定, seed=数値, over=パート別シード */
 function render(s,seed,over={}){
   const sd=k=>over[k]!=null?over[k]:hashSeed(seed,k),R=k=>RNG(sd(k)),total=s.bars*BAR,H=makeHarmony(s,R("harm")),tr={},info={prog:H.id,roman:H.roman};
   for(const[k]of TRACKS){if(!s.tracks[k])continue;const r=R(k);let n;
-    if(k==="pad")n=genPad(s,H,r);else if(k==="mel")n=genMel(s,H,r);else if(k==="bass")n=genBass(s,H,r);
+    if(k==="single")n=mono(genSingleRiff(s,H,r));else if(k==="pad")n=genPad(s,H,r);else if(k==="mel")n=genMel(s,H,r);else if(k==="bass")n=genBass(s,H,r);
     else{const g=({riff:genRiff,arp:genArp,drum:genDrum})[k](s,H,r);n=g.notes;info[k]=g.type}
     if(k==="mel"||k==="bass")n=mono(n);
     if(s.form==="grow"){const q=total/4,m=FORM[k];n=n.filter(x=>m[Math.min(3,Math.floor(x.t/q))]).map(x=>{const e=Math.floor(x.t/q);let z=e;while(z<3&&m[z+1])z++;return{...x,d:Math.min(x.d,(z+1)*q-x.t)}})}
@@ -334,7 +333,7 @@ function render(s,seed,over={}){
   return{tracks:tr,H,info,total,bpm:s.bpm,bars:s.bars};
 }
 function songScore(g){ // 半音でぶつかる長い重なりを減らす
-  let c=0;const a=[];for(const k of["riff","arp","pad","mel"])for(const n of g.tracks[k]||[])a.push([n,k]);a.sort((x,y)=>x[0].t-y[0].t);
+  let c=0;const a=[];for(const k of["riff","single","arp","pad","mel"])for(const n of g.tracks[k]||[])a.push([n,k]);a.sort((x,y)=>x[0].t-y[0].t);
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length&&a[j][0].t<a[i][0].t+a[i][0].d;j++){if(a[i][1]!==a[j][1]&&Math.abs(a[i][0].p-a[j][0].p)===1)c+=Math.min(a[i][0].t+a[i][0].d-a[j][0].t,a[j][0].d)/STEP}
   const m=g.tracks.mel;let v=0;if(m&&m.length>2)v=Math.min(6,new Set(m.map(n=>n.p)).size);
   return v*.35-c/g.bars*.8;
@@ -397,9 +396,9 @@ function suggest(s,log,n){const full=x=>({...x,s:{...DEFAULTS,...FREE,...x.s}}),
 
 /* ===== 画面 ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=x=>String(x).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
-const COL={riff:"#c2502c",arp:"#a87a08",pad:"#2f7f80",mel:"#96406f",bass:"#3a5ba3",drum:"#48545a"};
+const COL={riff:"#c2502c",single:"#7a4fa3",arp:"#a87a08",pad:"#2f7f80",mel:"#96406f",bass:"#3a5ba3",drum:"#48545a"};
 const STORE=null/*STORE*/;
-let S=structuredClone(DEFAULTS),takes=[],sel=0,favs=[],log={},sugN=0,sugs=[],mute={},solo={},locks={};
+let S=structuredClone(DEFAULTS),takes=[],sel=0,favs=[],log={},sugN=0,sugs=[],mute={},solo={},locks={},lockNotes={};
 const MOODS=[["density","密度","まばら","ぎっしり"],["irregular","拍の不規則さ","素直","変則的"],["color","響きの複雑さ","3和音","7th・9th"],["length","音の長さ","短く刻む","長く残す"],["human","ゆらぎ","正確","手弾き風"],["emo","エモさ","淡々","泣ける"]];
 const opts=(o,auto)=>(auto?'<option value="auto">おまかせ</option>':"")+Object.entries(o).map(([k,v])=>`<option value="${k}">${v.n||v}</option>`).join("");
 $("#scale").innerHTML=opts(SNAME);$("#prog").innerHTML=opts(PROGS,1);$("#riff").innerHTML=opts(RIFFS,1);$("#arp").innerHTML=opts(ARPS,1);$("#drum").innerHTML=opts(DRUMS,1);
@@ -412,7 +411,7 @@ function syncUI(){ranges.forEach(k=>{$("#"+k).value=S[k];$("#o-"+k).textContent=
   $$("[data-seg] button").forEach(b=>{const k=b.parentNode.dataset.seg;b.setAttribute("aria-pressed",String(S[k])===b.dataset.v);if(k==="unit")b.disabled=+b.dataset.v>maxUnit(S.bars)});
   $$("[data-tr]").forEach(b=>b.setAttribute("aria-pressed",S.tracks[b.dataset.tr]))}
 const cur=()=>takes[sel],newSeed=()=>Math.floor(Math.random()*4294967296),snap=()=>structuredClone(S);
-function make(seed,over){const g=render(S,seed,over);return{seed,over:over||{},g}}
+function make(seed,over){const g=render(S,seed,over);for(const k in locks)if(locks[k]&&lockNotes[k]&&g.tracks[k])g.tracks[k]=structuredClone(lockNotes[k]);return{seed,over:over||{},g}}
 const logList=()=>Object.values(log);
 
 function generate(play=true){
@@ -507,25 +506,25 @@ let rq=0;function raf(){cancelAnimationFrame(rq);const f=()=>{if(!P.on)return;co
 /* ===== 操作 ===== */
 /* ===== アーティスト風プリセット ===== */
 const ARTISTS=[
-["Aphex Twin",{density:80,irregular:85,color:60,length:35,human:40,emo:45,mode:"min",scale:"dorian",bpm:140,rate:"16",tracks:{riff:60,arp:90,pad:40,mel:50,bass:70,drum:95}}],
-["Four Tet",{density:55,irregular:45,color:70,length:60,human:75,emo:65,mode:"maj",scale:"lydian",bpm:105,rate:"16",tracks:{riff:60,arp:60,pad:85,mel:75,bass:55,drum:70}}],
-["American Football",{density:50,irregular:55,color:75,length:55,human:70,emo:90,mode:"maj",scale:"lydian",bpm:115,rate:"8t",tracks:{riff:95,arp:70,pad:50,mel:60,bass:65,drum:55}}],
-["Oneohtrix Point Never",{density:45,irregular:70,color:85,length:80,human:30,emo:70,mode:"min",scale:"phrygian",bpm:90,rate:"8",tracks:{riff:45,arp:55,pad:95,mel:65,bass:40,drum:30}}],
-["Flying Lotus",{density:75,irregular:80,color:80,length:40,human:85,emo:60,mode:"min",scale:"dorian",bpm:95,rate:"16",tracks:{riff:55,arp:60,pad:70,mel:60,bass:90,drum:90}}],
-["Prefuse 73",{density:70,irregular:75,color:65,length:30,human:60,emo:40,mode:"min",scale:"minor",bpm:105,rate:"16",tracks:{riff:90,arp:50,pad:45,mel:55,bass:70,drum:85}}],
-["Kettel",{density:60,irregular:40,color:70,length:65,human:65,emo:70,mode:"maj",scale:"major",bpm:115,rate:"16",tracks:{riff:60,arp:85,pad:65,mel:90,bass:50,drum:55}}],
-["砂原良徳",{density:65,irregular:50,color:60,length:45,human:35,emo:50,mode:"maj",scale:"major",bpm:122,rate:"16",tracks:{riff:85,arp:65,pad:55,mel:60,bass:80,drum:75}}],
-["レイハラカミ",{density:40,irregular:35,color:75,length:85,human:55,emo:65,mode:"maj",scale:"lydian",bpm:95,rate:"8",tracks:{riff:50,arp:60,pad:95,mel:55,bass:35,drum:25}}],
-["スケッチショウ",{density:55,irregular:60,color:80,length:60,human:50,emo:60,mode:"maj",scale:"lydian",bpm:105,rate:"16",tracks:{riff:70,arp:60,pad:90,mel:65,bass:50,drum:45}}],
-["Vaporwave",{density:35,irregular:25,color:85,length:90,human:45,emo:75,mode:"maj",scale:"lydian",bpm:75,rate:"8",tracks:{riff:55,arp:35,pad:100,mel:60,bass:60,drum:35}}],
-["ずっと真夜中でいいのに。",{density:80,irregular:65,color:70,length:40,human:60,emo:85,mode:"min",scale:"dorian",bpm:135,rate:"16",tracks:{riff:70,arp:65,pad:55,mel:95,bass:85,drum:85}}]];
+["Aphex Twin",{density:80,irregular:85,color:60,length:35,human:40,emo:45,mode:"min",scale:"dorian",bpm:140,rate:"16",riffType:"stab",drumType:"glitch",arpType:"random",prog:"p3",form:"grow",oct:3,tracks:{riff:60,single:90,arp:90,pad:40,mel:50,bass:70,drum:95}}],
+["Four Tet",{density:55,irregular:45,color:70,length:60,human:75,emo:65,mode:"maj",scale:"lydian",bpm:105,rate:"16",riffType:"ring",drumType:"brk",arpType:"updown",prog:"p1",form:"loop",oct:2,tracks:{riff:60,single:45,arp:60,pad:85,mel:75,bass:55,drum:70}}],
+["American Football",{density:50,irregular:55,color:75,length:55,human:70,emo:90,mode:"maj",scale:"lydian",bpm:115,rate:"8t",riffType:"broken",drumType:"brk",arpType:"up",prog:"p5",form:"loop",oct:2,tracks:{riff:95,single:60,arp:70,pad:50,mel:60,bass:65,drum:55}}],
+["Oneohtrix Point Never",{density:45,irregular:70,color:85,length:80,human:30,emo:70,mode:"min",scale:"phrygian",bpm:90,rate:"8",riffType:"ring",drumType:"dust",arpType:"random",prog:"p4",form:"grow",oct:3,tracks:{riff:45,single:35,arp:55,pad:95,mel:65,bass:40,drum:30}}],
+["Flying Lotus",{density:75,irregular:80,color:80,length:40,human:85,emo:60,mode:"min",scale:"dorian",bpm:95,rate:"16",riffType:"stab",drumType:"brk",arpType:"random",prog:"p2",form:"grow",oct:2,tracks:{riff:55,single:65,arp:60,pad:70,mel:60,bass:90,drum:90}}],
+["Prefuse 73",{density:70,irregular:75,color:65,length:30,human:60,emo:40,mode:"min",scale:"minor",bpm:105,rate:"16",riffType:"stab",drumType:"glitch",arpType:"down",prog:"p3",form:"loop",oct:2,tracks:{riff:90,single:90,arp:50,pad:45,mel:55,bass:70,drum:85}}],
+["Kettel",{density:60,irregular:40,color:70,length:65,human:65,emo:70,mode:"maj",scale:"major",bpm:115,rate:"16",riffType:"broken",drumType:"brk",arpType:"updown",prog:"p1",form:"loop",oct:2,tracks:{riff:60,single:55,arp:85,pad:65,mel:90,bass:50,drum:55}}],
+["砂原良徳",{density:65,irregular:50,color:60,length:45,human:35,emo:50,mode:"maj",scale:"major",bpm:122,rate:"16",riffType:"pulse",drumType:"brk",arpType:"up",prog:"p1",form:"loop",oct:2,tracks:{riff:85,single:70,arp:65,pad:55,mel:60,bass:80,drum:75}}],
+["レイハラカミ",{density:40,irregular:35,color:75,length:85,human:55,emo:65,mode:"maj",scale:"lydian",bpm:95,rate:"8",riffType:"ring",drumType:"dust",arpType:"updown",prog:"p4",form:"loop",oct:2,tracks:{riff:50,single:30,arp:60,pad:95,mel:55,bass:35,drum:25}}],
+["スケッチショウ",{density:55,irregular:60,color:80,length:60,human:50,emo:60,mode:"maj",scale:"lydian",bpm:105,rate:"16",riffType:"broken",drumType:"dust",arpType:"random",prog:"p5",form:"grow",oct:2,tracks:{riff:70,single:50,arp:60,pad:90,mel:65,bass:50,drum:45}}],
+["Vaporwave",{density:35,irregular:25,color:85,length:90,human:45,emo:75,mode:"maj",scale:"lydian",bpm:75,rate:"8",riffType:"ring",drumType:"dust",arpType:"down",prog:"p2",form:"loop",oct:1,tracks:{riff:55,single:25,arp:35,pad:100,mel:60,bass:60,drum:35}}],
+["ずっと真夜中でいいのに。",{density:80,irregular:65,color:70,length:40,human:60,emo:85,mode:"min",scale:"dorian",bpm:135,rate:"16",riffType:"stab",drumType:"brk",arpType:"updown",prog:"p3",form:"grow",oct:2,tracks:{riff:70,single:85,arp:65,pad:55,mel:95,bass:85,drum:85}}]];
 const styleOpts='<option value="">なし</option>'+ARTISTS.map((a,i)=>`<option value="${i}">${a[0]}風</option>`).join("");
 $("#styleA").innerHTML=styleOpts;$("#styleB").innerHTML=styleOpts;$("#styleA").value="0";
 $("#blend").oninput=e=>$("#o-blend").textContent=e.target.value+"%";
 $("#applyStyle").onclick=()=>{const ia=$("#styleA").value,ib=$("#styleB").value;if(ia===""){msg("Aのアーティストを選んでください");return}
  const A=ARTISTS[+ia][1],B=ib===""?A:ARTISTS[+ib][1],w=ib===""?1:+$("#blend").value/100,mix=(a,b)=>Math.round(a*w+b*(1-w)),heavy=w>=.5?A:B;
  const tracks={};for(const k in A.tracks)tracks[k]=mix(A.tracks[k],B.tracks[k])>=30;
- setS({density:mix(A.density,B.density),irregular:mix(A.irregular,B.irregular),color:mix(A.color,B.color),length:mix(A.length,B.length),human:mix(A.human,B.human),emo:mix(A.emo,B.emo),bpm:clamp(mix(A.bpm,B.bpm),60,140),mode:heavy.mode,scale:heavy.scale,rate:heavy.rate,tracks});
+ setS({density:mix(A.density,B.density),irregular:mix(A.irregular,B.irregular),color:mix(A.color,B.color),length:mix(A.length,B.length),human:mix(A.human,B.human),emo:mix(A.emo,B.emo),bpm:clamp(mix(A.bpm,B.bpm),60,140),mode:heavy.mode,scale:heavy.scale,rate:heavy.rate,riff:heavy.riffType,drum:heavy.drumType,arp:heavy.arpType,prog:heavy.prog,form:heavy.form,oct:heavy.oct,tracks});
  generate();msg(ib===""?`${ARTISTS[+ia][0]}風で生成しました`:`${ARTISTS[+ia][0]}風 ${Math.round(w*100)}% × ${ARTISTS[+ib][0]}風 ${100-Math.round(w*100)}% で生成しました`)};
 
 ranges.forEach(k=>$("#"+k).oninput=e=>setS({[k]:+e.target.value}));sels.forEach(k=>$("#"+k).onchange=e=>setS({[k]:k==="key"?+e.target.value:e.target.value}));
@@ -540,7 +539,7 @@ $("#roll").onclick=e=>{const b=e.target.closest("button"),t=cur();if(!b){const z
   const d=b.dataset,mk=(sel)=>requestAnimationFrame(()=>$(sel)?.focus());
   const redo=k=>{takes[sel]=make(t.seed,{...t.over,[k]:newSeed()});drawTakes();drawRoll();P.refresh()};
   if(d.m){mute[d.m]=!mute[d.m];P.mix();drawRoll();mk(`[data-m=${d.m}]`)}else if(d.s){solo[d.s]=!solo[d.s];P.mix();drawRoll();mk(`[data-s=${d.s}]`)}
-  else if(d.re){redo(d.re);mk(`[data-re=${d.re}]`)}else if(d.lk){locks[d.lk]=!locks[d.lk];drawRoll();mk(`[data-lk=${d.lk}]`);msg(TNAME[d.lk]+(locks[d.lk]?"を固定しました。次の生成でも残ります":"の固定を外しました"))}
+  else if(d.re){redo(d.re);mk(`[data-re=${d.re}]`)}else if(d.lk){locks[d.lk]=!locks[d.lk];if(locks[d.lk]&&cur().g.tracks[d.lk])lockNotes[d.lk]=structuredClone(cur().g.tracks[d.lk]);else delete lockNotes[d.lk];drawRoll();mk(`[data-lk=${d.lk}]`);msg(TNAME[d.lk]+(locks[d.lk]?"を固定しました。次の生成でも残ります":"の固定を外しました"))}
   else if(d.dl)dl(midiOne(t.g,d.dl),base()+"_"+EN[d.dl].replace(" ","-")+".mid");
   else if(d.act==="harm"){if(S.prog!=="auto"){S.prog="auto";syncUI()}redo("harm");mk("[data-act=harm]")}else if(d.act==="lockh"){locks.harm=!locks.harm;drawRoll();mk("[data-act=lockh]")}
   else if(d.act==="fav"){toggleFav();mk("[data-act=fav]")}else{const v=d.act==="good"?1:-1;vote(favKey(t),t,v);save();drawRoll();drawSug();drawFavs();mk(`[data-act=${d.act}]`)}};
