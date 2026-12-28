@@ -317,7 +317,7 @@ function tidy(ns,total,h,r,drum){ // ゆらぎ付与、同音の重なり解消�
   a.sort((p,q)=>p.t-q.t||p.p-q.p||q.v-p.v);const last={},o=[];
   for(const n of a){const l=last[n.p];if(l){if(n.t-l.t<18)continue;if(l.t+l.d>n.t)l.d=n.t-l.t}n.d=Math.max(18,Math.min(n.d,total-n.t));last[n.p]=n;o.push(n)}
   return o}
-const FORM={riff:[0,1,0,1],single:[1,1,0,1],arp:[1,1,1,1],pad:[1,1,1,1],mel:[0,0,1,1],bass:[0,1,1,1],drum:[0,1,1,0]};
+const FORM={riff:[1,1,1,1],single:[1,1,1,1],arp:[1,1,1,1],pad:[1,1,1,1],mel:[0,1,1,1],bass:[1,1,1,1],drum:[1,1,1,1]};
 
 /* s=設定, seed=数値, over=パート別シード */
 function render(s,seed,over={}){
