@@ -95,7 +95,7 @@ const TNAME=Object.fromEntries(TRACKS);
 const SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10],lydian:[0,2,4,6,7,9,11]};
 const SNAME={major:"メジャー",minor:"マイナー",dorian:"ドリアン",phrygian:"フリジアン",lydian:"リディアン",penta:"ペンタトニック"};
 const PROGS={p1:{n:"I–V–vi–IV",d:[0,4,5,3],l:[1,1,1,1]},p2:{n:"ii–V–I",d:[1,4,0],l:[1,1,2]},p3:{n:"i–VI–III–VII",d:[0,5,2,6],l:[1,1,1,1]},p4:{n:"I–IV（2コードの往復）",d:[0,3],l:[2,2]},p5:{n:"IV–iii–vi–I（下降）",d:[3,2,5,0],l:[1,1,1,1]}};
-const RIFFS={stab:"スタブ",broken:"分散和音",ring:"レットリング",pulse:"パルス"};
+const RIFFS={stab:"スタブ",broken:"分散和音",ring:"レットリング",pulse:"パルス",single:"単音リフ"};
 const ARPS={up:"アップ",down:"ダウン",updown:"アップダウン",random:"ランダム"};
 const DRUMS={glitch:"グリッチ",brk:"ブレイク組み替え",dust:"微細ノイズ"};
 const DNAME={36:"Kick",37:"Rim",38:"Snare",39:"Clap",42:"Hat",44:"Click",45:"Tom L",47:"Tom H",46:"Open Hat",51:"Ride"};
@@ -169,7 +169,8 @@ function genPad(s,H,r){
   });return out}
 
 function genRiff(s,H,r){
-  const type=s.riff!=="auto"?s.riff:r.w([["stab",3],["broken",3],["ring",3],["pulse",2]]);
+  const type=s.riff!=="auto"?s.riff:r.w([["stab",3],["broken",3],["ring",3],["pulse",2],["single",2.5]]);
+  if(type==="single")return{notes:genSingleRiff(s,H,r),type};
   const V=voicings(H.chords,55,81,68,false),out=[],D=s.density/100,L=s.length/100,total=s.bars*BAR;
   const mk=()=>{const g=grouping(s.irregular,r),h=[];let o=0;
     g.forEach((n,gi)=>{
@@ -197,6 +198,24 @@ function genRiff(s,H,r){
   }
   return{notes:out,type};
 }
+
+function genSingleRiff(s,H,r){ // 和音じゃない単音リフ：モチーフを繰り返す、メロディより低め
+  const pcs=melodyScale(s).map(x=>(x+s.key)%12),pool=[];for(let p=53;p<=77;p++)if(pcs.includes(p%12))pool.push(p);
+  const D=s.density/100,L=s.length/100,E=(s.emo??50)/100,out=[];
+  const mk=()=>{const g=grouping(s.irregular,r),h=[];let o=0,dir=r.ch(.5)?1:-1;
+    g.forEach(n=>{for(let k=0;k<n;k++){if(k===0||r.ch(.25+D*.65)){if(r.ch(.3))dir=-dir;
+      h.push({o:o+k,step:r.w([[0,1.2],[1,4],[2,2.2],[3,.5+E*1.5],[4,E]])*dir,head:k===0})}}o+=n});return{h,n:o}};
+  const A=mk(),B=mk();let i=Math.floor(pool.length*.4),last=-1;
+  for(let sec=0;sec<s.bars;sec+=4){const end=Math.min(s.bars*BAR,(sec+4)*BAR);let t=sec*BAR;
+    while(t<end){const c=t>=(sec+3)*BAR?B:A;
+      for(const h of c.h){const x=t+h.o*STEP;if(x>=end||x<=last)continue;last=x;
+        if(i+h.step<1||i+h.step>pool.length-2)h.step=-h.step;
+        i=clamp(i+h.step,0,pool.length-1);
+        const ch=H.chords[chordIx(H,x)];
+        if(h.head){let q=-1,bd=99;pool.forEach((p,xi)=>{if(ch.pcs.includes(p%12)){const e=Math.abs(xi-i);if(e<bd){bd=e;q=xi}}});if(q>=0&&bd<3)i=q}
+        out.push({t:x,d:Math.max(60,STEP*(.5+L*.9)),p:pool[i],v:h.head?r.int(84,100):r.int(64,84)})}
+      t+=c.n*STEP}}
+  return out}
 
 function genArp(s,H,r){
   const type=s.arp!=="auto"?s.arp:r.w([["up",3],["down",2],["updown",3],["random",2]]);
